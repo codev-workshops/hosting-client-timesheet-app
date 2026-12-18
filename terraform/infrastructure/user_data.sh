@@ -45,12 +45,12 @@ echo "Pulling latest image..."
 docker pull $ECR_REPOSITORY:latest
 
 echo "Stopping existing container..."
-docker stop client-timesheet-app 2>/dev/null || true
-docker rm client-timesheet-app 2>/dev/null || true
+docker stop ${project_name} 2>/dev/null || true
+docker rm ${project_name} 2>/dev/null || true
 
 echo "Starting new container..."
 docker run -d \
-  --name client-timesheet-app \
+  --name ${project_name} \
   --restart unless-stopped \
   -p 80:$APP_PORT \
   -v /opt/app/data:/app/data \
@@ -68,7 +68,7 @@ DEPLOY_SCRIPT
 chmod +x /opt/app/deploy.sh
 
 # Create systemd service for auto-restart
-cat > /etc/systemd/system/client-timesheet-app.service << 'SERVICE'
+cat > /etc/systemd/system/${project_name}.service << 'SERVICE'
 [Unit]
 Description=Client Timesheet App
 After=docker.service
@@ -78,13 +78,13 @@ Requires=docker.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/opt/app/deploy.sh
-ExecStop=/usr/bin/docker stop client-timesheet-app
+ExecStop=/usr/bin/docker stop ${project_name}
 
 [Install]
 WantedBy=multi-user.target
 SERVICE
 
 systemctl daemon-reload
-systemctl enable client-timesheet-app
+systemctl enable ${project_name}
 
 echo "User data script completed successfully!"

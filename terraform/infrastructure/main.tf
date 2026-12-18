@@ -19,6 +19,13 @@ terraform {
 
 provider "aws" {
   region = var.aws_region
+
+  default_tags {
+    tags = {
+      Project     = var.project_name
+      Environment = var.environment
+    }
+  }
 }
 
 data "aws_caller_identity" "current" {}
@@ -57,7 +64,7 @@ resource "aws_default_subnet" "default" {
 }
 
 resource "aws_security_group" "app" {
-  name        = "client-timesheet-app-sg"
+  name        = "${var.project_name}-sg"
   description = "Security group for Client Timesheet App"
   vpc_id      = aws_default_vpc.default.id
 
@@ -93,14 +100,12 @@ resource "aws_security_group" "app" {
   }
 
   tags = {
-    Name        = "client-timesheet-app-sg"
-    Environment = var.environment
-    Project     = "client-timesheet-app"
+    Name = "${var.project_name}-sg"
   }
 }
 
 resource "aws_iam_role" "ec2_role" {
-  name = "client-timesheet-ec2-role"
+  name = "${var.project_name}-ec2-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -116,9 +121,7 @@ resource "aws_iam_role" "ec2_role" {
   })
 
   tags = {
-    Name        = "client-timesheet-ec2-role"
-    Environment = var.environment
-    Project     = "client-timesheet-app"
+    Name = "${var.project_name}-ec2-role"
   }
 }
 
@@ -130,9 +133,9 @@ resource "aws_iam_role_policy" "ecr_policy" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "ECRGetAuthToken"
-        Effect = "Allow"
-        Action = ["ecr:GetAuthorizationToken"]
+        Sid      = "ECRGetAuthToken"
+        Effect   = "Allow"
+        Action   = ["ecr:GetAuthorizationToken"]
         Resource = "*"
       },
       {
@@ -156,15 +159,19 @@ resource "aws_iam_role_policy_attachment" "ssm_managed_instance" {
 }
 
 resource "aws_iam_instance_profile" "ec2_profile" {
-  name = "client-timesheet-ec2-profile"
+  name = "${var.project_name}-ec2-profile"
   role = aws_iam_role.ec2_role.name
+
+  tags = {
+    Name = "${var.project_name}-ec2-profile"
+  }
 }
 
 # SSH key pair removed - using SSM Session Manager instead
 
 resource "aws_instance" "app" {
-  ami                    = data.aws_ami.amazon_linux_2023.id
-  instance_type          = var.instance_type
+  ami           = data.aws_ami.amazon_linux_2023.id
+  instance_type = var.instance_type
   # No SSH key - using SSM Session Manager for access
   vpc_security_group_ids = [aws_security_group.app.id]
   subnet_id              = aws_default_subnet.default.id
@@ -180,12 +187,11 @@ resource "aws_instance" "app" {
     aws_region     = var.aws_region
     ecr_repository = var.ecr_repository_url
     app_port       = var.app_port
+    project_name   = var.project_name
   }))
 
   tags = {
-    Name        = "client-timesheet-app"
-    Environment = var.environment
-    Project     = "client-timesheet-app"
+    Name = var.project_name
   }
 
   lifecycle {
@@ -198,8 +204,6 @@ resource "aws_eip" "app" {
   domain   = "vpc"
 
   tags = {
-    Name        = "client-timesheet-app-eip"
-    Environment = var.environment
-    Project     = "client-timesheet-app"
+    Name = "${var.project_name}-eip"
   }
 }
